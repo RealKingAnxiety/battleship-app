@@ -1,65 +1,160 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import React, { useState, useEffect } from 'react';
+
+type Cell = {
+  x: number;
+  y: number;
+  hit: boolean;
+  ship: boolean;
+};
+
+type Board = Cell[][];
+
+export default function BattleshipGame() {
+  const [playerBoard, setPlayerBoard] = useState<Board>([]);
+  const [aiBoard, setAiBoard] = useState<Board>([]);
+  const [gameOver, setGameOver] = useState(false);
+  const [winner, setWinner] = useState<string>('');
+  const [isPlayerTurn, setIsPlayerTurn] = useState(true);
+  const [message, setMessage] = useState("Your turn! Click on the AI's board.");
+
+  useEffect(() => {
+    const createBoard = (): Board => {
+      const board: Board = Array.from({ length: 4 }, (_, y) =>
+        Array.from({ length: 4 }, (_, x) => ({ x, y, hit: false, ship: false }))
+      );
+
+      const isHorizontal = Math.random() > 0.5;
+      const startX = Math.floor(Math.random() * (isHorizontal ? 2 : 4));
+      const startY = Math.floor(Math.random() * (isHorizontal ? 4 : 2));
+
+      for (let i = 0; i < 3; i++) {
+        if (isHorizontal) {
+          board[startY][startX + i].ship = true;
+        } else {
+          board[startY + i][startX].ship = true;
+        }
+      }
+      return board;
+    };
+
+    setPlayerBoard(createBoard());
+    setAiBoard(createBoard());
+  }, []);
+
+  const checkWin = (board: Board): boolean => {
+    return board.flat().every(cell => !cell.ship || cell.hit);
+  };
+
+  const handlePlayerAttack = (x: number, y: number) => {
+    if (!isPlayerTurn || gameOver || aiBoard[y][x].hit) return;
+
+    const newAiBoard = aiBoard.map(row => row.map(cell => ({ ...cell })));
+    newAiBoard[y][x].hit = true;
+    setAiBoard(newAiBoard);
+
+    setMessage(newAiBoard[y][x].ship ? "🎯 Hit!" : "💦 Miss!");
+
+    if (checkWin(newAiBoard)) {
+      setGameOver(true);
+      setWinner("Player");
+      return;
+    }
+
+    setIsPlayerTurn(false);
+    setTimeout(aiTurn, 800);
+  };
+
+  const aiTurn = () => {
+    let x: number, y: number;
+    do {
+      x = Math.floor(Math.random() * 4);
+      y = Math.floor(Math.random() * 4);
+    } while (playerBoard[y][x].hit);
+
+    const newPlayerBoard = playerBoard.map(row => row.map(cell => ({ ...cell })));
+    newPlayerBoard[y][x].hit = true;
+    setPlayerBoard(newPlayerBoard);
+
+    setMessage(newPlayerBoard[y][x].ship ? "🤖 AI Hit your ship!" : "🤖 AI Missed!");
+
+    if (checkWin(newPlayerBoard)) {
+      setGameOver(true);
+      setWinner("AI");
+    } else {
+      setIsPlayerTurn(true);
+      setMessage("Your turn!");
+    }
+  };
+
+  const resetGame = () => window.location.reload();
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen bg-gray-900 text-white p-8">
+      <div className="max-w-5xl mx-auto">
+        <h1 className="text-5xl font-bold text-center mb-10">Mini Battleship</h1>
+
+        <div className="flex flex-col lg:flex-row justify-center gap-12">
+          <div>
+            <h2 className="text-2xl font-semibold mb-4 text-center text-green-400">Your Board</h2>
+            <BoardGrid board={playerBoard} isPlayerBoard={true} onClick={() => {}} />
+          </div>
+
+          <div>
+            <h2 className="text-2xl font-semibold mb-4 text-center text-red-400">AI Board</h2>
+            <BoardGrid board={aiBoard} isPlayerBoard={false} onClick={handlePlayerAttack} />
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="text-center mt-12">
+          <p className="text-2xl mb-6">{message}</p>
+          {gameOver && <div className="text-4xl font-bold text-yellow-400 mb-6">🎉 {winner} Wins! 🎉</div>}
+          <button onClick={resetGame} className="px-10 py-4 bg-blue-600 hover:bg-blue-700 rounded-xl text-xl">
+            New Game
+          </button>
         </div>
-      </main>
+      </div>
+    </div>
+  );
+}
+
+function BoardGrid({ 
+  board, 
+  isPlayerBoard, 
+  onClick 
+}: { 
+  board: Board; 
+  isPlayerBoard: boolean; 
+  onClick: (x: number, y: number) => void;
+}) {
+  return (
+    <div className="grid grid-cols-4 gap-2 bg-gray-800 p-4 rounded-2xl">
+      {board.flat().map((cell, idx) => {
+        const x = idx % 4;
+        const y = Math.floor(idx / 4);
+        let display = '';
+
+        if (cell.hit) display = cell.ship ? 'X' : 'O';
+        else if (isPlayerBoard && cell.ship) display = 'B';
+
+        return (
+          <button
+            key={idx}
+            onClick={() => onClick(x, y)}
+            disabled={isPlayerBoard || cell.hit}
+            className={`
+              w-20 h-20 text-4xl font-bold rounded-xl border-2 border-gray-600
+              ${cell.hit 
+                ? (cell.ship ? 'bg-red-600' : 'bg-gray-500') 
+                : 'bg-gray-700 hover:bg-gray-600'}
+              ${isPlayerBoard ? '' : 'cursor-pointer hover:scale-105'}
+            `}
+          >
+            {display}
+          </button>
+        );
+      })}
     </div>
   );
 }
